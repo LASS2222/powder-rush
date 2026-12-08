@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Powder Rush 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bd4ec;color:#fff;font-family:system-ui,Arial;touch-action:none}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;padding:14px;display:flex;justify-content:space-between;align-items:flex-start}
+.panel{background:#071827c9;border:1px solid #ffffff50;border-radius:14px;padding:9px 13px;backdrop-filter:blur(7px);box-shadow:0 6px 25px #00101d40}
+.brand{font-size:11px;letter-spacing:.15em;font-weight:900;color:#9ee8ff}.score{font-size:25px;font-weight:950;font-variant-numeric:tabular-nums}.small{font-size:11px;color:#c7deea}
+#trick{text-align:right;font-weight:900;min-width:120px;color:#ffe08a}
+#center{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,430px);text-align:center;pointer-events:auto}
+#center.hidden{display:none}.title{font-size:clamp(38px,10vw,62px);font-weight:1000;line-height:.9;letter-spacing:-.07em}.subtitle{color:#dceef6;line-height:1.5;margin:15px 0 20px}
+button{border:0;border-radius:13px;padding:13px 20px;font-size:15px;font-weight:950;background:#a5edff;color:#092338;cursor:pointer;box-shadow:0 5px 0 #559bb2}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #559bb2}
+#controls{position:fixed;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;padding:0 15px;pointer-events:none}
+.pad{display:flex;gap:8px;pointer-events:auto}.ctrl{width:58px;height:55px;padding:0;border-radius:15px;background:#071827d9;border:1px solid #ffffff65;color:#fff;box-shadow:none;font-size:20px;touch-action:none}.ctrl.jump{width:76px;background:#baf1ff;color:#092338}
+#hint{position:fixed;bottom:83px;left:50%;transform:translateX(-50%);color:#163b50;background:#ffffffbb;border-radius:20px;padding:5px 11px;font-size:11px;white-space:nowrap;pointer-events:none}
+@media(min-width:800px){#controls{opacity:.55}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="panel"><div class="brand">POWDER RUSH 3D</div><div class="score" id="score">0</div><div class="small">POINTS</div></div>
+ <div style="display:flex;gap:8px"><div class="panel" id="trick">READY<br><span class="small">Find a jump</span></div><div class="panel"><div class="score" id="speed">0</div><div class="small">KM/H</div></div></div>
+</div>
+<div id="center"><div class="panel">
+ <div class="title">POWDER<br><span style="color:#9ee8ff">RUSH 3D</span></div>
+ <div class="subtitle">A 3D mountain freestyle run<br>Steer, charge jumps, flip and grab tricks</div>
+ <button id="start">START RUN</button>
+ <div class="small" style="margin-top:13px">A / D or ← / → steer · Hold SPACE jump · W / S flip · K grab · R restart</div>
+</div></div>
+<div id="hint">Land upright to keep your combo</div>
+<div id="controls">
+ <div class="pad"><button class="ctrl" data-key="left">◀</button><button class="ctrl" data-key="right">▶</button></div>
+ <div class="pad"><button class="ctrl" data-key="flip">↻</button><button class="ctrl jump" data-key="jump">JUMP</button><button class="ctrl" data-key="grab">GRAB</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<script>
+(()=>{
+const scoreEl=document.getElementById('score'),speedEl=document.getElementById('speed'),trickEl=document.getElementById('trick'),center=document.getElementById('center');
+if(!window.THREE){center.innerHTML='<div class="panel"><h2>3D engine could not load</h2><p>Please open this file with an internet connection so the Three.js engine can load.</p></div>';return}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bd4ec);scene.fog=new THREE.Fog(0x9bd4ec,35,145);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeafaff,0x59758b,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-12,25,12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(color,rough=.9)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+const snow=mat(0xeaf8ff),ice=mat(0xb9e3f0),dark=mat(0x31566b),trunk=mat(0x654b3a),green=mat(0x28586a),red=mat(0xe64e70),black=mat(0x172d40),skin=mat(0xffd9b5),gold=mat(0xffc15e);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(90,190,1,1),snow);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.2,-75);ground.receiveShadow=true;scene.add(ground);
+function mountain(x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.ConeGeometry(1,1,5),mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.y=.4;m.receiveShadow=true;scene.add(m)}
+for(let i=0;i<18;i++){let x=(Math.random()-.5)*100,z=-75-Math.random()*100;mountain(x,15+Math.random()*18,z,10+Math.random()*13,30+Math.random()*20,10+Math.random()*10,i%2?0x8db6c8:0xb8d6e2)}
+const trees=[];
+function makeTree(x,z,scale){let group=new THREE.Group();let t=new THREE.Mesh(new THREE.CylinderGeometry(.13,.22,1.3,6),trunk);t.position.y=.65;t.castShadow=true;group.add(t);for(let j=0;j<3;j++){let c=new THREE.Mesh(new THREE.ConeGeometry(.8-j*.13,1.65,7),green);c.position.y=1.35+j*.62;c.castShadow=true;group.add(c)}group.position.set(x,0,z);group.scale.setScalar(scale);scene.add(group);trees.push(group)}
+for(let i=0;i<70;i++){let side=i%2?1:-1;makeTree(side*(8+Math.random()*18),-Math.random()*150, .7+Math.random()*.8)}
+// course edge markers
+for(let side of [-1,1]){let rail=new THREE.Mesh(new THREE.BoxGeometry(.16,.18,165),ice);rail.position.set(side*9,.25,-70);scene.add(rail)}
+// rider group, simple stylized 3D skier
+const rider=new THREE.Group();scene.add(rider);
+const torso=new THREE.Mesh(new THREE.BoxGeometry(.62,.95,.38),red);torso.position.y=1.05;torso.castShadow=true;rider.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),skin);head.position.y=1.72;head.castShadow=true;rider.add(head);
+const helmet=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10,0,Math.PI*2,0,Math.PI*.52),black);helmet.position.y=1.83;rider.add(helmet);
+function limb(x,y,z,len,material){let m=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,len,8),material);m.position.set(x,y,z);m.castShadow=true;rider.add(m);return m}
+const armL=limb(-.43,1.05,0,.72,black),armR=limb(.43,1.05,0,.72,black);
+armL.rotation.z=-.8;armR.rotation.z=.8;
+const legL=limb(-.2,.36,0,.55,black),legR=limb(.2,.36,0,.55,black);
+for(let x of [-.25,.25]){let ski=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,2.5),black);ski.position.set(x,.04,.05);ski.castShadow=true;rider.add(ski);let tip=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),gold);tip.position.set(x,.05,-1.18);rider.add(tip)}
+// moving terrain ramps and rail props
+const obstacles=[];
+function addRamp(z,x){let g=new THREE.Group();let ramp=new THREE.Mesh(new THREE.BoxGeometry(3,.45,3.8),ice);ramp.position.y=.35;ramp.rotation.x=-.16;ramp.castShadow=true;ramp.receiveShadow=true;g.add(ramp);let stripe=new THREE.Mesh(new THREE.BoxGeometry(3.05,.08,.28),gold);stripe.position.set(0,.62,-1.35);g.add(stripe);g.position.set(x,0,z);scene.add(g);obstacles.push({group:g,type:'ramp',hit:false})}
+function addRail(z,x){let g=new THREE.Group();let bar=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,5,10),gold);bar.rotation.x=Math.PI/2;bar.position.y=.8;g.add(bar);for(let zz of [-1.8,1.8]){let post=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.8,8),dark);post.position.set(0,.4,zz);g.add(post)}g.position.set(x,0,z);scene.add(g);obstacles.push({group:g,type:'rail',hit:false})}
+for(let i=0;i<10;i++){let z=-20-i*17,x=(Math.random()-.5)*10;if(i%3===0)addRail(z,x);else addRamp(z,x)}
+const keys={left:false,right:false,jump:false,flip:false,grab:false};let running=false,last=0,score=0,combo=1,speed=17,air=0,airTime=0,charge=0,rotation=0,rotVel=0,flip=0,flipVel=0,grabTime=0,playerX=0,world=0,groundY=0;
+function reset(){score=0;combo=1;speed=17;air=0;airTime=0;charge=0;rotation=0;rotVel=0;flip=0;flipVel=0;grabTime=0;playerX=0;world=0;obstacles.forEach(o=>{o.group.position.z=-20-Math.random()*145;o.group.position.x=(Math.random()-.5)*10;o.hit=false});rider.position.set(0,0,3);rider.rotation.set(0,0,0);trickEl.innerHTML='READY<br><span class="small">Find a jump</span>'}
+function start(){reset();running=true;center.classList.add('hidden');last=performance.now();requestAnimationFrame(loop)}
+document.getElementById('start').onclick=start;
+function key(e,d){let k=e.key.toLowerCase();if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();if(k==='a'||k==='arrowleft')keys.left=d;if(k==='d'||k==='arrowright')keys.right=d;if(k===' '||k==='arrowup')keys.jump=d;if(k==='w'||k==='s'||k==='arrowdown')keys.flip=d;if(k==='k'||k==='shift')keys.grab=d;if(k==='r'&&d)start()}
+addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const set=v=>keys[k]=v;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(true)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>set(false)))});
+function update(dt){
+ speed=Math.min(36,speed+dt*.32);world+=speed*dt*.8;
+ if(keys.left)playerX-=dt*8;if(keys.right)playerX+=dt*8;playerX=THREE.MathUtils.clamp(playerX,-7.2,7.2);
+ if(!air){if(keys.jump)charge=Math.min(1,charge+dt*1.6);else if(charge>0){air=1;airTime=0;rotation=0;rotVel=0;flip=0;flipVel=0;grabTime=0;}}
+ else{airTime+=dt;rotVel+=((keys.left?-1:0)+(keys.right?1:0))*dt*4.2;rotation+=rotVel*dt*2.7;rotVel*=.985;if(keys.flip)flipVel+=dt*5;flip+=flipVel*dt*2.3;flipVel*=.985;if(keys.grab)grabTime+=dt;
+ if(airTime>1.05){let spins=Math.floor(Math.abs(rotation)/(Math.PI*2)),flips=Math.floor(Math.abs(flip)/(Math.PI*2));let trick=spins*350+flips*500+(grabTime>.15?Math.floor(grabTime*180):0);let clean=Math.abs(Math.sin(rotation))<.45&&Math.abs(Math.sin(flip))<.45; if(clean){let pts=Math.max(100,trick)*combo;score+=Math.round(pts);combo=Math.min(5,combo+.35);trickEl.innerHTML='CLEAN LAND!<br><span class="small">+'+Math.round(pts)+' · FLOW ×'+combo.toFixed(1)+'</span>'}else{combo=1;trickEl.innerHTML='BAIL!<br><span class="small">Combo reset</span>'}air=0;airTime=0;rotation=0;flip=0;grabTime=0;}}
+ rider.position.x=playerX;rider.position.y=air?Math.sin(Math.min(1,airTime/1.05)*Math.PI)*2.8+charge*.3:0;rider.rotation.z=rotation;rider.rotation.x=flip;
+ rider.scale.setScalar(1);if(air&&keys.grab){rider.rotation.y=Math.sin(performance.now()*.012)*.25;armL.rotation.z=-1.4;armR.rotation.z=1.4}else{rider.rotation.y=0;armL.rotation.z=-.8;armR.rotation.z=.8}
+ // keep camera following the skier while the world scrolls toward the player
+ for(let o of obstacles){o.group.position.z+=speed*dt;if(o.group.position.z>8){o.group.position.z=-145-Math.random()*35;o.group.position.x=(Math.random()-.5)*10;o.hit=false}
+ if(!o.hit&&o.group.position.z>1&&o.group.position.z<5&&Math.abs(o.group.position.x-playerX)<2.4){o.hit=true;if(o.type==='ramp'&&!air){charge=Math.max(charge,.7);trickEl.innerHTML='RAMP BOOST!<br><span class="small">Hold jump to launch</span>'}}}
+ for(let t of trees){t.position.z+=speed*dt*.75;if(t.position.z>12)t.position.z=-145-Math.random()*40}
+ ground.position.z= -70+(world%20);camera.position.set(playerX*.22,7.2,12.5);camera.lookAt(playerX*.12,1,-10);
+ scoreEl.textContent=Math.floor(score).toLocaleString();speedEl.textContent=Math.round(speed*2.4);
+}
+function render(){renderer.render(scene,camera)}
+function loop(t){if(!running)return;let dt=Math.min(.035,(t-last)/1000||.016);last=t;update(dt);render();requestAnimationFrame(loop)}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
+reset();render();
+})();
+</script>
+</body></html>
